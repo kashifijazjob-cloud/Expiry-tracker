@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Expiry Dashboard</title>
+<meta name="claude:search" content="A private expiry tracker for IT licenses, firewall subscriptions, Azure subscriptions, certificates and support contracts. Add or import items from CSV, see color-coded countdowns, filter by vendor and status, and view a 12-month timeline. Resembles a renewal calendar or license tracker.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1c2430;--mu:#6b7684;--bd:#dde2e8;--red:#d63a3a;--amb:#e08a00;--grn:#2e9e5b;--blu:#2f6fe0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14181e;--card:#1d232b;--tx:#e8ecf1;--mu:#93a0af;--bd:#2d3540;--red:#ff6b6b;--amb:#ffb02e;--grn:#4cc884;--blu:#6c9cff}}
+:root[data-theme="dark"]{--bg:#14181e;--card:#1d232b;--tx:#e8ecf1;--mu:#93a0af;--bd:#2d3540;--red:#ff6b6b;--amb:#ffb02e;--grn:#4cc884;--blu:#6c9cff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:18px 14px 40px}
+h1{font-size:22px;margin:0 0 4px}.sub{color:var(--mu);margin:0 0 16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px 14px;cursor:pointer}
+.card b{display:block;font-size:26px}.card span{color:var(--mu);font-size:13px}
+.panel{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:16px}
+.panel h2{font-size:15px;margin:0 0 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input,select,textarea,button{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:7px 10px}
+button{cursor:pointer;background:var(--blu);color:#fff;border:0}button.g{background:var(--bg);color:var(--tx);border:1px solid var(--bd)}
+.grow{flex:1;min-width:140px}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:720px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--bd);vertical-align:top}
+th{color:var(--mu);font-size:12px;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;color:#fff;white-space:nowrap}
+.expired{background:var(--red)}.crit{background:var(--red)}.warn{background:var(--amb)}.ok{background:var(--grn)}
+.tl{display:flex;gap:6px;align-items:flex-end;height:120px}
+.tl div{flex:1;text-align:center;font-size:11px;color:var(--mu)}
+.tl i{display:block;background:var(--blu);border-radius:4px 4px 0 0;min-height:2px;margin:0 auto 3px;width:100%}
+.tl .od i{background:var(--red)}.tl em{font-style:normal;color:var(--tx);font-weight:600}
+.x{background:none;color:var(--mu);border:0;padding:2px 8px}
+.note{color:var(--mu);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>Expiry Dashboard</h1>
+<p class="sub">Licenses, subscriptions, certificates and contracts in one place. Data stays in this browser only.</p>
+
+<div class="cards" id="cards"></div>
+
+<div class="panel"><h2>Next 12 months</h2><div class="tl" id="tl"></div></div>
+
+<div class="panel"><h2>Add item</h2>
+<div class="row">
+<select id="v"><option>Sophos</option><option>Azure</option><option>Fortinet</option><option>Cisco</option><option>Microsoft 365</option><option>Other</option></select>
+<input id="i" class="grow" placeholder="Device / subscription name">
+<select id="t"><option>License</option><option>Support</option><option>Subscription</option><option>Certificate</option><option>Warranty</option><option>Contract</option></select>
+<input id="d" type="date">
+<input id="o" placeholder="Owner">
+<button id="add">Add</button>
+</div></div>
+
+<div class="panel">
+<div class="row" style="margin-bottom:10px">
+<input id="q" class="grow" placeholder="Search…">
+<select id="fv"><option value="">All vendors</option></select>
+<select id="fs"><option value="">All statuses</option><option value="expired">Expired</option><option value="crit">Under 30 days</option><option value="warn">Under 90 days</option><option value="ok">OK</option></select>
+</div>
+<div class="wrap"><table><thead><tr>
+<th data-k="vendor">Vendor</th><th data-k="item">Item</th><th data-k="type">Type</th><th data-k="date">Expires</th><th data-k="days">Days left</th><th data-k="owner">Owner</th><th></th>
+</tr></thead><tbody id="tb"></tbody></table></div>
+<p class="note" id="empty" hidden>No items match.</p>
+</div>
+
+<div class="panel"><h2>Import / export CSV</h2>
+<p class="note">Columns: vendor, item, type, expiry (YYYY-MM-DD), owner. A header row is optional.</p>
+<textarea id="csv" rows="4" style="width:100%" placeholder="Sophos,XGS-2100 Riyadh HQ,License,2027-03-14,Kashif"></textarea>
+<div class="row" style="margin-top:8px">
+<button id="imp">Import pasted CSV</button>
+<label class="g" style="cursor:pointer;border:1px solid var(--bd);border-radius:8px;padding:7px 10px">Choose file<input id="file" type="file" accept=".csv,text/csv" hidden></label>
+<button class="g" id="exp">Show CSV of all items</button>
+<button class="g" id="clr">Clear all</button>
+</div></div>
+</main>
+<script>
+var KEY="expiry-items-v1",items=[],sort={k:"days",d:1},flt="";
+function load(){try{var s=localStorage.getItem(KEY);if(s){items=JSON.parse(s);return}}catch(e){}
+var y=new Date().getFullYear()+1;
+items=[{vendor:"Sophos",item:"Sample firewall, Sophos Central",type:"License",date:y+"-03-14",owner:"You"},
+{vendor:"Azure",item:"Sample subscription, Production",type:"Subscription",date:y+"-01-31",owner:"You"},
+{vendor:"Other",item:"Sample SSL certificate",type:"Certificate",date:iso(addDays(20)),owner:"You"}]}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}}
+function addDays(n){var d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+n);return d}
+function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function days(s){var p=s.split("-"),t=new Date();t.setHours(0,0,0,0);return Math.round((new Date(+p[0],p[1]-1,+p[2])-t)/864e5)}
+function st(n){return n<0?"expired":n<=30?"crit":n<=90?"warn":"ok"}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function $(id){return document.getElementById(id)}
+function label(n){return n<0?"Expired "+(-n)+"d ago":n===0?"Today":n+" days"}
+function render(){
+var all=items.map(function(x,i){return{i:i,vendor:x.vendor,item:x.item,type:x.type,date:x.date,owner:x.owner||"",days:days(x.date)}});
+var c={expired:0,crit:0,warn:0,ok:0};all.forEach(function(x){c[st(x.days)]++});
+var defs=[["expired","Expired","var(--red)"],["crit","Under 30 days","var(--red)"],["warn","Under 90 days","var(--amb)"],["ok","OK","var(--grn)"]];
+$("cards").innerHTML=defs.map(function(d){return '<div class="card" data-s="'+d[0]+'"><b style="color:'+d[2]+'">'+c[d[0]]+'</b><span>'+d[1]+'</span></div>'}).join("")+'<div class="card" data-s=""><b>'+all.length+'</b><span>All items</span></div>';
+var vs=[].concat.apply([],[all.map(function(x){return x.vendor})]).filter(function(v,i,a){return a.indexOf(v)===i}).sort(),cur=$("fv").value;
+$("fv").innerHTML='<option value="">All vendors</option>'+vs.map(function(v){return'<option'+(v===cur?" selected":"")+'>'+esc(v)+'</option>'}).join("");
+var q=$("q").value.toLowerCase(),fv=$("fv").value,fs=$("fs").value;
+var rows=all.filter(function(x){return(!fv||x.vendor===fv)&&(!fs||st(x.days)===fs)&&(!q||(x.vendor+x.item+x.type+x.owner).toLowerCase().indexOf(q)>-1)});
+rows.sort(function(a,b){var A=a[sort.k],B=b[sort.k];if(sort.k==="date")A=a.days,B=b.days;return(A>B?1:A<B?-1:0)*sort.d});
+$("tb").innerHTML=rows.map(function(x){var s=st(x.days);return"<tr><td>"+esc(x.vendor)+"</td><td>"+esc(x.item)+"</td><td>"+esc(x.type)+"</td><td>"+esc(x.date)+'</td><td><span class="pill '+s+'">'+label(x.days)+"</span></td><td>"+esc(x.owner)+'</td><td><button class="x" data-del="'+x.i+'" title="Delete">✕</button></td></tr>'}).join("");
+$("empty").hidden=rows.length>0;
+var m=[],od=all.filter(function(x){return x.days<0}).length,now=new Date();
+m.push({l:"Overdue",n:od,c:"od"});
+for(var k=0;k<12;k++){var d=new Date(now.getFullYear(),now.getMonth()+k,1),n=all.filter(function(x){var p=x.date.split("-");return+p[0]===d.getFullYear()&&p[1]-1===d.getMonth()&&x.days>=0}).length;m.push({l:d.toLocaleString("en",{month:"short"}),n:n,c:""})}
+var mx=Math.max.apply(null,m.map(function(z){return z.n}).concat([1]));
+$("tl").innerHTML=m.map(function(z){return'<div class="'+z.c+'"><em>'+(z.n||"")+'</em><i style="height:'+Math.round(z.n/mx*80)+'px"></i>'+z.l+"</div>"}).join("")}
+function parseCSV(t){var out=[];t.split(/\r?\n/).forEach(function(l){if(!l.trim())return;var f=[],cur="",q=false;for(var i=0;i<l.length;i++){var ch=l[i];if(ch==='"'){if(q&&l[i+1]==='"'){cur+='"';i++}else q=!q}else if(ch===","&&!q){f.push(cur);cur=""}else cur+=ch}f.push(cur);f=f.map(function(s){return s.trim()});
+if(/^\d{4}-\d{2}-\d{2}$/.test(f[3]||""))out.push({vendor:f[0]||"Other",item:f[1]||"",type:f[2]||"License",date:f[3],owner:f[4]||""})});return out}
+function doImport(t){var r=parseCSV(t);if(!r.length){alert&&0;$("csv").placeholder="No valid rows found. Use dates like 2027-03-14.";return}items=items.concat(r);save();render();$("csv").value=""}
+$("add").onclick=function(){if(!$("i").value||!$("d").value)return;items.push({vendor:$("v").value,item:$("i").value,type:$("t").value,date:$("d").value,owner:$("o").value});$("i").value="";save();render()};
+$("imp").onclick=function(){doImport($("csv").value)};
+$("file").onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){doImport(r.result)};r.readAsText(f)};
+$("exp").onclick=function(){$("csv").value=items.map(function(x){return[x.vendor,x.item,x.type,x.date,x.owner].map(function(s){return'"'+String(s||"").replace(/"/g,'""')+'"'}).join(",")}).join("\n");$("csv").select()};
+var armed=false;$("clr").onclick=function(){if(!armed){armed=true;this.textContent="Click again to confirm";return}items=[];armed=false;this.textContent="Clear all";save();render()};
+$("tb").onclick=function(e){var d=e.target.getAttribute("data-del");if(d!==null){items.splice(+d,1);save();render()}};
+$("cards").onclick=function(e){var c=e.target.closest(".card");if(c){$("fs").value=c.getAttribute("data-s");render()}};
+document.querySelector("thead").onclick=function(e){var k=e.target.getAttribute("data-k");if(!k)return;sort=sort.k===k?{k:k,d:-sort.d}:{k:k,d:1};render()};
+["q","fv","fs"].forEach(function(id){$(id).oninput=render});
+load();render();
+</script>
+</body>
+</html>
