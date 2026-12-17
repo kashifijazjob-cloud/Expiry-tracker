@@ -13,6 +13,13 @@
    "type": "License",
    "date": "2027-05-20",
    "owner": "fff"
+  },
+  {
+   "vendor": "Sophos",
+   "item": "Antivirus",
+   "type": "Subscription",
+   "date": "2027-09-30",
+   "owner": "Alwashim"
   }
  ]
 }
