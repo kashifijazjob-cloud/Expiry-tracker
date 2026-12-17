@@ -20,6 +20,13 @@
    "type": "Subscription",
    "date": "2027-09-30",
    "owner": "Alwashim"
+  },
+  {
+   "vendor": "Sophos",
+   "item": "firewall",
+   "type": "License",
+   "date": "2027-01-06",
+   "owner": "Alwashim"
   }
  ]
 }
